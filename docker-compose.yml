@@ -14,7 +14,7 @@ services:
       Persistence__Provider: "Sqlite"
       Persistence__EnableProductionAppDatabase: "true"
       Persistence__EnableProductionIdentityDatabase: "true"
-      Persistence__AutoMigrateOnStartup: "true"
+      Persistence__AutoMigrateOnStartup: "false"
       ConnectionStrings__SecureJournalSqlite: "Data Source=/data/securejournal.db"
       ConnectionStrings__SecureJournalIdentitySqlite: "Data Source=/data/securejournal.identity.db"
       Security__JournalEncryptionKey: "${SECUREJOURNAL_JOURNAL_ENCRYPTION_KEY:?Set a strong journal encryption key}"

@@ -2,7 +2,7 @@
 
 ## Prerequisites
 
-- `.NET SDK 10.0.403`, exactly as pinned in `global.json`
+- `.NET SDK 10.0.405`, exactly as pinned in `global.json`
 - PowerShell (examples below use Windows PowerShell/PowerShell)
 - Optional: trusted local HTTPS dev certificate
   - `dotnet dev-certs https --trust`
@@ -41,8 +41,8 @@ npm exec --prefix scripts/frontend -- playwright install chromium
 npm run test:sanitizer --prefix scripts/frontend
 ```
 
-The container uses .NET 10.0.14 on Alpine 3.24 with ICU and timezone data, runs
-as UID/GID 10001, and retains SQLite's Linux-musl native asset. Rebuild with
+The container uses .NET 10.0.16 on Alpine 3.24 with ICU and timezone data, runs
+as UID/GID 10001, applies Alpine security package upgrades during the build, and retains SQLite's Linux-musl native asset. Rebuild with
 `docker build --pull` to refresh the base image when security updates are released.
 
 - `SecureJournal.Core/` - shared domain/application contracts

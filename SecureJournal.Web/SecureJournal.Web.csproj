@@ -11,8 +11,8 @@
     <PackageReference Include="Microsoft.AspNetCore.Authentication.OpenIdConnect" />
     <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" />
     <PackageReference Include="Microsoft.Data.Sqlite.Core" />
-    <!-- SqlClient 7 separates Entra authentication into this companion package. -->
-    <PackageReference Include="Microsoft.Data.SqlClient.Extensions.Azure" />
+    <!-- The SqlClient 6.1 LTS line includes Entra authentication. -->
+    <PackageReference Include="Microsoft.Data.SqlClient" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design">
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>

@@ -98,10 +98,10 @@ public sealed class DependencyCompatibilityTests
     [InlineData(SqlAuthenticationMethod.ActiveDirectoryDefault)]
     [InlineData(SqlAuthenticationMethod.ActiveDirectoryManagedIdentity)]
     [InlineData(SqlAuthenticationMethod.ActiveDirectoryServicePrincipal)]
-    public void SqlClient_AzureExtensionRegistersSupportedAuthenticationProviders(SqlAuthenticationMethod method)
+    public void SqlClient_LtsRegistersSupportedAuthenticationProviders(SqlAuthenticationMethod method)
     {
         // No credentials are requested and no database connection is opened.
-        // SqlClient 7 requires its separate Azure extension for these modes.
+        // SqlClient 6.1 LTS includes its Entra authentication providers.
         using var connection = new SqlConnection("Server=localhost;Database=compatibility_only;Authentication=Active Directory Default");
         var provider = SqlAuthenticationProvider.GetProvider(method);
 

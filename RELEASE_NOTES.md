@@ -4,6 +4,7 @@
 
 | Version | Release Notes |
 | ------- | ------------- |
+| 0.24.3 | [docs/release_notes/v0.24.3.md](docs/release_notes/v0.24.3.md) |
 | 0.24.2 | [docs/release_notes/v0.24.2.md](docs/release_notes/v0.24.2.md) |
 | 0.24.1 | [docs/release_notes/v0.24.1.md](docs/release_notes/v0.24.1.md) |
 | 0.24.0 | [docs/release_notes/v0.24.0.md](docs/release_notes/v0.24.0.md) |

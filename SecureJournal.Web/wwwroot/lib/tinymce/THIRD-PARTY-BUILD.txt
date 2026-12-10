@@ -1,10 +1,11 @@
-TinyMCE 8.10.1, GPL-2.0-or-later, https://www.tiny.cloud/
-Secure Journal rebuild replaces the embedded DOMPurify 3.4.12 module with the complete
-official DOMPurify 3.4.17 distribution (Apache-2.0 OR MPL-2.0).
-Source: https://github.com/cure53/DOMPurify/releases/tag/3.4.17
+TinyMCE 8.11.1, GPL-2.0-or-later, https://www.tiny.cloud/
+Secure Journal rebuild replaces embedded DOMPurify 3.5.0 in the core and Silver theme with the complete
+official DOMPurify 3.5.1 distribution (Apache-2.0 OR MPL-2.0).
+Source: https://github.com/cure53/DOMPurify/releases/tag/3.5.1
 The replacement is isolated in a closure and retains TinyMCE's existing module interface.
-Core input SHA-256: 6f683299eae947607e6f289781fadb9ac857bb00f6feebe0e74e0cee72c9b052
-DOMPurify input SHA-256: 60c5d5ccbb466de3de3ba863461a92bf134f8c156cef7992da43e0f659bc5cbd
+Core input SHA-256: dacd8dc962bb0ce123dc892f845906c52fb2f782179fce955e4e4c5bbb20b303
+Silver theme input SHA-256: 3ffeed8736e5beb5d7869104e4308609a4a9960cab08ff3a39ad6b0797ba627f
+DOMPurify input SHA-256: 28fc777156fb3fcd565e6cd6521743b8928191517ea795c8a86913bfd1c8b8d7
 Minifier: esbuild 0.28.2; pinned inputs and npm lockfile: scripts/frontend/
 Rebuild: npm ci --ignore-scripts --prefix scripts/frontend
          python3 scripts/verify-frontend-assets.py --sync-tinymce

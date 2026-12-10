@@ -9,8 +9,8 @@
     "test:sanitizer": "node test-sanitizer.mjs"
   },
   "devDependencies": {
-    "dompurify": "3.4.17",
+    "dompurify": "3.5.1",
     "esbuild": "0.28.2",
-    "playwright": "1.65.0"
+    "playwright": "1.66.0"
   }
 }

@@ -1,10 +1,11 @@
 {
-  "tinymceVersion": "8.10.1",
-  "tinymceCoreSha256": "6f683299eae947607e6f289781fadb9ac857bb00f6feebe0e74e0cee72c9b052",
-  "dompurifyVersion": "3.4.17",
-  "dompurifyModuleSha256": "60c5d5ccbb466de3de3ba863461a92bf134f8c156cef7992da43e0f659bc5cbd",
+  "tinymceVersion": "8.11.1",
+  "tinymceCoreSha256": "dacd8dc962bb0ce123dc892f845906c52fb2f782179fce955e4e4c5bbb20b303",
+  "dompurifyVersion": "3.5.1",
+  "dompurifyModuleSha256": "28fc777156fb3fcd565e6cd6521743b8928191517ea795c8a86913bfd1c8b8d7",
   "esbuildVersion": "0.28.2",
   "omittedPlugins": [
     "codesample"
-  ]
+  ],
+  "tinymceThemeSha256": "3ffeed8736e5beb5d7869104e4308609a4a9960cab08ff3a39ad6b0797ba627f"
 }

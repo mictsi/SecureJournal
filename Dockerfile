@@ -1,4 +1,4 @@
-FROM mcr.microsoft.com/dotnet/sdk:10.0.403 AS build
+FROM mcr.microsoft.com/dotnet/sdk:10.0.405 AS build
 WORKDIR /src
 
 COPY ["global.json", "Directory.Build.props", "Directory.Packages.props", "./"]
@@ -9,13 +9,14 @@ RUN dotnet restore "SecureJournal.Web/SecureJournal.Web.csproj" --locked-mode
 COPY . .
 RUN dotnet publish "SecureJournal.Web/SecureJournal.Web.csproj" -c Release -o /app/publish --no-restore /p:UseAppHost=false
 
-FROM mcr.microsoft.com/dotnet/aspnet:10.0.14-alpine3.24-extra AS final
+FROM mcr.microsoft.com/dotnet/aspnet:10.0.16-alpine3.24-extra AS final
 WORKDIR /app
 
 ARG APP_UID=10001
 ARG APP_GID=10001
 
-RUN addgroup -g ${APP_GID} appgroup \
+RUN apk upgrade --no-cache \
+    && addgroup -g ${APP_GID} appgroup \
     && adduser -D -H -u ${APP_UID} -G appgroup -h /home/appuser -s /sbin/nologin appuser \
     && mkdir -p /data /app/logs /home/appuser \
     && chown -R appuser:appgroup /app /data /home/appuser

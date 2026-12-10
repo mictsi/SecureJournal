@@ -15,12 +15,17 @@ const inputs = JSON.parse(await readFile(join(here, "build-inputs.json"), "utf8"
 const packages = process.env.NUGET_PACKAGES || join(homedir(), ".nuget/packages");
 const original = await readFile(join(packages, "tinymce", inputs.tinymceVersion, "content/scripts/tinymce/tinymce.js"), "utf8");
 const rebuilt = await readFile(join(assets, "lib/tinymce/tinymce.js"), "utf8");
+const rebuiltTheme = await readFile(join(assets, "lib/tinymce/themes/silver/theme.js"), "utf8");
 const endBoundary = "\n\n    /**\n     * This class handles parsing, modification and serialization of URI/URL strings.";
-const oldStart = original.indexOf("    /*! @license DOMPurify 3.4.12 ");
-const newStart = rebuilt.indexOf("    var purify = (() => {");
+const oldStart = original.indexOf("    /*! @license DOMPurify 3.5.0 ");
+const newStart = rebuilt.indexOf("    var purify_default = (() => {");
 assert.ok(oldStart > 0 && newStart > 0, "Pinned sanitizer module boundaries exist");
 const originalModule = original.slice(oldStart, original.indexOf(endBoundary, oldStart));
 const rebuiltModule = rebuilt.slice(newStart, rebuilt.indexOf(endBoundary, newStart));
+const themeStart = rebuiltTheme.indexOf("    var purify_default = (() => {");
+const themeEnd = rebuiltTheme.indexOf("    })();", themeStart);
+assert.ok(themeStart > 0 && themeEnd > themeStart, "Silver sanitizer module boundaries exist");
+const rebuiltThemeModule = rebuiltTheme.slice(themeStart, themeEnd + "    })();".length);
 
 const server = createServer(async (request, response) => {
     try {
@@ -49,7 +54,7 @@ try {
     page.on("pageerror", error => browserErrors.push(error.message));
     await page.goto(`http://127.0.0.1:${server.address().port}/`);
     async function inspectModule(source) {
-        await page.addScriptTag({ content: `window.testPurify = (() => { ${source}\nreturn purify; })();` });
+        await page.addScriptTag({ content: `window.testPurify = (() => { ${source}\nreturn purify_default; })();` });
         return page.evaluate(() => {
             const sanitizer = window.testPurify();
             const root = document.createElement("div");
@@ -79,15 +84,16 @@ try {
     }
     const before = await inspectModule(originalModule);
     const after = await inspectModule(rebuiltModule);
-    assert.equal(before.version, "3.4.12");
-    assert.equal(before.detachedHandlerSurvives, true, "Original bundle reproduces GHSA-55q2-fjhq-7xh7");
-    assert.equal(before.rawtextRejected, false, "Original bundle reproduces GHSA-6688-9rhm-gjv2");
+    const themeAfter = await inspectModule(rebuiltThemeModule);
+    assert.equal(before.version, "3.5.0");
+    assert.equal(before.detachedHandlerSurvives, false, "Upstream bundle neutralizes GHSA-55q2-fjhq-7xh7");
+    assert.equal(before.rawtextRejected, true, "Upstream bundle rejects GHSA-6688-9rhm-gjv2");
     assert.equal(after.version, inputs.dompurifyVersion);
     assert.equal(after.detachedHandlerSurvives, false, "Patched module neutralizes detached descendants");
     assert.equal(after.rawtextRejected, true, "Patched module rejects the GHSA-6688-9rhm-gjv2 rawtext root");
+    assert.deepEqual(themeAfter, after, "Silver theme uses the same patched official sanitizer");
 
-    // The original vulnerable control deliberately queues an event; isolate the
-    // real editor checks from that discarded document and its marker.
+    // Isolate the real editor checks from the standalone sanitizer fixtures.
     await page.goto(`http://127.0.0.1:${server.address().port}/`);
     await page.addScriptTag({ url: "/lib/tinymce/tinymce.min.js" });
     await page.evaluate(async () => {
@@ -115,7 +121,7 @@ try {
     assert.equal(content.executed, false);
     assert.deepEqual(content.plugins, ["advlist", "autoresize", "code", "link", "lists", "table"]);
     assert.deepEqual(browserErrors, []);
-    console.log(JSON.stringify({ before, after, editorVersion: content.version, editorRoundTrip: "passed" }, null, 2));
+    console.log(JSON.stringify({ before, after, themeAfter, editorVersion: content.version, editorRoundTrip: "passed" }, null, 2));
 } finally {
     await browser.close();
     await new Promise(done => server.close(done));

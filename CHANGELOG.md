@@ -1,3 +1,14 @@
+# 0.24.3 - 2026-12-10
+
+## Dependency maintenance
+- Update .NET 10 LTS runtime/servicing packages to 10.0.16 and exact SDK pin to 10.0.405.
+- Select SQL client 6.1.8 LTS with its integrated Entra authentication; keep EF Core and PostgreSQL provider on their .NET 10 lines.
+- Refresh compatible stable sanitizers, identity/telemetry libraries, test tooling, TinyMCE 8.11.1, DOMPurify 3.5.1, Sekura 3.2.3, Playwright 1.66.0, and Trivy 0.77.0.
+- Rebuild both editor core and Silver theme sanitizer modules and regenerate dependency locks and frontend integrity metadata.
+- Apply Alpine security updates, including the BusyBox fix; correct Compose schema initialization for fresh databases.
+- Validation: 189 application tests, 8 dependency-reporting tests, editor browser checks, and container startup checks pass; NuGet, npm, and image audits are clean.
+- Full notes: [0.24.3](docs/release_notes/v0.24.3.md).
+
 # 0.24.2 - 2026-11-06
 
 ## Security and maintenance

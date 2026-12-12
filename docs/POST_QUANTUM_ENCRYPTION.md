@@ -1,71 +1,77 @@
 # Post-quantum journal encryption
 
-Secure Journal can protect new journal fields, attachment names and file contents
-with ML-KEM-768 and AES-256-GCM. This mode is off by default. Existing AES-256-GCM
-records stay readable and keep their original encryption. Enabling the feature
-requires no schema change and does not rewrite existing data.
+Secure Journal uses ML-KEM-768 and AES-256-GCM by default for new journal fields,
+attachment names and file contents. Docker Compose, standalone containers,
+`dotnet run`, startup scripts and published builds use the same encryption format.
+Existing AES-256-GCM records stay readable with the original journal key. The app
+leaves those records in place and requires no schema migration.
 
-**Keep both secrets for the lifetime of the data and its backups.** Losing the
-journal key or the ML-KEM seed makes new records unrecoverable. Store the two
-secrets separately from each other and from the database. Test recovery on an
-isolated copy before enabling writes in production.
+**Back up the journal key and the ML-KEM seed separately.** Both are required
+to recover new records. Test a restore in an isolated environment before relying
+on your backups. The app never sends the seed to the browser.
 
-## Enable the feature
+## First start and upgrades
 
-1. Use a host with [native .NET ML-KEM support](https://learn.microsoft.com/en-us/dotnet/standard/security/cross-platform-cryptography#post-quantum-cryptography).
-   Linux requires OpenSSL 3.5 or later with ML-KEM-768 available. The included
-   Alpine runtime supports it.
-2. Keep the existing `Security:JournalEncryptionKey` unchanged. For a fresh install,
-   use a cryptographically random 32-byte value encoded as Base64.
-3. Generate one independent **64-byte binary seed** with a secure random generator.
-   Use the same seed across all instances and restarts. The following example
-   creates a new file outside the repository and refuses to overwrite an existing one.
+Keep `Security:JournalEncryptionKey` unchanged on upgrades. On a new installation,
+use a cryptographically random 32-byte value encoded as Base64. Remove any old
+`Security:PostQuantum:Enabled=false` setting to use the new default. An explicit
+`false` still opts out on a database with only v1 data.
 
-   ```sh
-   export SECUREJOURNAL_MLKEM_SEED_FILE="$HOME/.config/securejournal/journal-mlkem.key"
-   (
-     set -eu
-     set -C
-     umask 077
-     mkdir -p "$(dirname "$SECUREJOURNAL_MLKEM_SEED_FILE")"
-     openssl rand 64 > "$SECUREJOURNAL_MLKEM_SEED_FILE"
-   )
-   ```
+If the database has no v2 entries and no seed exists, Secure Journal generates
+64 random bytes and saves them as `journal-mlkem.key`. Concurrent starts sharing
+one directory use the same file. Startup logs its location when created. The
+operating system determines file permissions. Secure the storage location
+outside the web root and keep it across deployments.
 
-4. Back up the seed securely. Grant read access only to the service and authorized
-   operators. Use a read-only secret mount outside the web root. For the default
-   Docker user, grant UID 10001 read access on the host file, for example with
-   `setfacl -m u:10001:r "$SECUREJOURNAL_MLKEM_SEED_FILE"` on Linux with ACL support.
-   Adjust for host UID mapping if using rootless containers.
-5. Stop old writers and configure every instance together. For Docker Compose,
-   retain the existing journal key and bootstrap settings and run the following
-   command with the exported file path on every deployment.
+| Launch method | Default seed location |
+| --- | --- |
+| Docker Compose | `/data/keys/journal-mlkem.key` on the separate `securejournal-keys` volume |
+| Standalone Docker | `/data/keys/journal-mlkem.key` in the mounted data or keys volume |
+| Manual, Linux | `$XDG_DATA_HOME/SecureJournal/keys/journal-mlkem.key` or `~/.local/share/SecureJournal/keys/journal-mlkem.key` |
+| Manual, Windows | `%LOCALAPPDATA%\SecureJournal\keys\journal-mlkem.key` |
+| Other manual runs | `SecureJournal/keys/journal-mlkem.key` under the service account's .NET local application data directory |
 
-   ```sh
-   docker compose -f docker-compose.yml -f docker-compose.post-quantum.yml up -d --build
-   ```
+Compose uses the keys volume automatically. For [standalone Docker](BUILDING.md#docker-build),
+mount persistent storage at `/data` or `/data/keys` and reuse the volume on every
+run. Never remove the keys volume when updating a container. Manual installs can
+set `Security__PostQuantum__KeyDirectory` to an absolute, persistent directory.
+Use distinct directories to isolate deployments running under one account.
 
-   For other hosts set both environment variables, using the absolute path
-   **inside** the service environment. The path points to raw binary data.
-   Base64 and PEM files are unsupported.
+.NET uses its [native ML-KEM provider](https://learn.microsoft.com/en-us/dotnet/standard/security/cross-platform-cryptography#post-quantum-cryptography)
+when available. On hosts without native ML-KEM, the app uses the same algorithm
+through [Bouncy Castle](https://www.nuget.org/packages/BouncyCastle.Cryptography/2.7.0).
+Both implementations can read each other's v2 records using the same two secrets.
 
-   ```sh
-   export Security__PostQuantum__Enabled=true
-   export Security__PostQuantum__PrivateSeedPath=/run/secrets/journal-mlkem.key
-   ```
+## Existing seeds and shared databases
 
-6. Check `/health`, read an existing record, save a test entry with an attachment,
-   restart the service and read both again. Confirm the new subject, file name
-   and file content begin with `v2.` in storage. Verify a download and an export
-   from an authorized account.
+If you already use ML-KEM, keep your original seed. Set
+`Security__PostQuantum__PrivateSeedPath` to its absolute path inside the service.
+The app reads this file in preference to the automatic key directory. The file
+must contain exactly 64 raw bytes. The app never creates or replaces it.
+
+For Compose with an existing external seed, keep using the override and set
+`SECUREJOURNAL_MLKEM_SEED_FILE` to its absolute path on the host.
+
+```sh
+docker compose -f docker-compose.yml -f docker-compose.post-quantum.yml up -d --build
+```
+
+All instances sharing one database must use the **same seed and journal key**.
+For multiple replicas, use a shared secret mount from the start. Stop old
+writers before upgrading. For ephemeral hosts or services without a persistent
+profile, use a mounted seed or a persistent key directory.
+
+Check `/health`, read an old record, save a test entry with an attachment, restart
+and read both again. Confirm the new subject, file name and content begin with
+`v2.` in storage. Verify a download and an export from an authorized account.
 
 ## Recovery and limitations
 
-Startup validates the settings and seed and decrypts one stored subject per
-format before serving requests. This catches missing or incorrect keys on a
-typical restart. It is a sample check. The app authenticates each encrypted
-field when reading it. If startup fails, check the provider, mount, file size,
-permissions and original secrets. **Do not regenerate the seed.**
+If a v2 journal already exists and the automatic seed is missing, startup
+stops before creating a replacement. Restore the original seed from backup.
+Startup also decrypts a sample subject per format before serving requests.
+Every encrypted field is authenticated on read. If startup fails, check the
+mount, file size and original secrets. **Do not regenerate the seed.**
 
 After the first v2 write, keep the feature enabled on a compatible build. There
 is no automatic key rotation, downgrade or bulk re-encryption. A rollback to a
@@ -83,8 +89,8 @@ additional CPU cost during journal searches and exports.
 ## Storage format for maintainers
 
 [ML-KEM](https://csrc.nist.gov/pubs/sp/800/227/final) establishes a fresh
-32-byte shared secret per field. The app uses .NET's native ML-KEM-768,
-HKDF-SHA256 and AES-256-GCM APIs. The following envelope is specific to Secure
+32-byte shared secret per field. The app combines ML-KEM-768 with
+HKDF-SHA256 and AES-256-GCM. The following envelope is specific to Secure
 Journal and has an independent OpenSSL compatibility test.
 
 - `v2.` precedes unpadded Base64url of the 1,088-byte encapsulation, 12-byte
@@ -98,8 +104,8 @@ Journal and has an independent OpenSSL compatibility test.
 - Legacy `v1.` reads use the original AES-GCM format without those bindings.
   A v2 authentication failure never retries as v1.
 
-For cryptographic regression tests, run the following on an ML-KEM host.
+Run the regression tests below. CI also sets `SECUREJOURNAL_REQUIRE_MLKEM_TESTS=true` to require native and managed interoperability coverage.
 
 ```sh
-SECUREJOURNAL_REQUIRE_MLKEM_TESTS=true dotnet test SecureJournal.Tests/SecureJournal.Tests.csproj --filter 'FullyQualifiedName~PostQuantum'
+dotnet test SecureJournal.Tests/SecureJournal.Tests.csproj --filter 'FullyQualifiedName~PostQuantum'
 ```

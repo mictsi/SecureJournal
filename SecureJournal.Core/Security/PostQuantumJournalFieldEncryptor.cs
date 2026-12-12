@@ -1,6 +1,8 @@
 using System.Buffers.Text;
 using System.Security.Cryptography;
 using System.Text;
+using Org.BouncyCastle.Crypto.Kems;
+using Org.BouncyCastle.Crypto.Parameters;
 
 namespace SecureJournal.Core.Security;
 
@@ -15,10 +17,19 @@ public sealed class PostQuantumJournalFieldEncryptor : IJournalFieldEncryptor, I
     private const int KeySize = 32;
     private static MLKemAlgorithm Algorithm => MLKemAlgorithm.MLKem768;
     private static int HeaderSize => Algorithm.CiphertextSizeInBytes + NonceSize + TagSize;
-    private readonly MLKem _kem;
+    private readonly Lock _kemLock = new();
+    private readonly MLKem? _native;
+    private MLKemEncapsulator? _encapsulator;
+    private MLKemDecapsulator? _decapsulator;
+    private bool _disposed;
     private readonly byte[] _journalKey;
 
     public PostQuantumJournalFieldEncryptor(ReadOnlySpan<byte> journalKey, ReadOnlySpan<byte> privateSeed)
+        : this(journalKey, privateSeed, MLKem.IsSupported)
+    {
+    }
+
+    internal PostQuantumJournalFieldEncryptor(ReadOnlySpan<byte> journalKey, ReadOnlySpan<byte> privateSeed, bool useNative)
     {
         if (journalKey.Length != KeySize)
             throw new ArgumentException("Expected a 32-byte journal key.", nameof(journalKey));
@@ -26,10 +37,28 @@ public sealed class PostQuantumJournalFieldEncryptor : IJournalFieldEncryptor, I
             privateSeed[..32].IndexOfAnyExcept((byte)0) < 0 || privateSeed[32..].IndexOfAnyExcept((byte)0) < 0 ||
             CryptographicOperations.FixedTimeEquals(privateSeed[..32], privateSeed[32..]))
             throw new ArgumentException("Expected a random 64-byte ML-KEM-768 private seed.", nameof(privateSeed));
-        if (!MLKem.IsSupported)
-            throw new PlatformNotSupportedException("Post-quantum journal encryption requires ML-KEM-768 support (OpenSSL 3.5+ on Linux).");
-
-        _kem = MLKem.ImportPrivateSeed(Algorithm, privateSeed);
+        if (useNative)
+        {
+            _native = MLKem.ImportPrivateSeed(Algorithm, privateSeed);
+        }
+        else
+        {
+            // Same ML-KEM-768 seed and wire format on hosts without a native provider.
+            var seed = privateSeed.ToArray();
+            try
+            {
+                var parameters = MLKemParameters.ml_kem_768;
+                var key = MLKemPrivateKeyParameters.FromSeed(parameters, seed, MLKemPrivateKeyParameters.Format.EncodingOnly);
+                _encapsulator = new MLKemEncapsulator(parameters);
+                _encapsulator.Init(key.GetPublicKey());
+                _decapsulator = new MLKemDecapsulator(parameters);
+                _decapsulator.Init(key);
+            }
+            finally
+            {
+                CryptographicOperations.ZeroMemory(seed);
+            }
+        }
         _journalKey = journalKey.ToArray();
     }
 
@@ -89,13 +118,21 @@ public sealed class PostQuantumJournalFieldEncryptor : IJournalFieldEncryptor, I
         try
         {
             var sharedSecret = secrets[..Algorithm.SharedSecretSizeInBytes];
-            // The singleton shares a native key across requests. Keep the lock off bulk AES operations.
-            lock (_kem)
+            // Serialize access to the shared KEM, leaving bulk AES operations concurrent.
+            lock (_kemLock)
             {
-                if (encrypt)
-                    _kem.Encapsulate(encapsulation, sharedSecret);
+                ObjectDisposedException.ThrowIf(_disposed, this);
+                if (_native is not null)
+                {
+                    if (encrypt)
+                        _native.Encapsulate(encapsulation, sharedSecret);
+                    else
+                        _native.Decapsulate(encapsulation, sharedSecret);
+                }
+                else if (encrypt)
+                    _encapsulator!.Encapsulate(encapsulation, sharedSecret);
                 else
-                    _kem.Decapsulate(encapsulation, sharedSecret);
+                    _decapsulator!.Decapsulate(encapsulation, sharedSecret);
                 _journalKey.CopyTo(secrets[sharedSecret.Length..]);
             }
 
@@ -127,9 +164,12 @@ public sealed class PostQuantumJournalFieldEncryptor : IJournalFieldEncryptor, I
 
     public void Dispose()
     {
-        lock (_kem)
+        lock (_kemLock)
         {
-            _kem.Dispose();
+            _disposed = true;
+            _native?.Dispose();
+            _encapsulator = null;
+            _decapsulator = null;
             CryptographicOperations.ZeroMemory(_journalKey);
         }
     }

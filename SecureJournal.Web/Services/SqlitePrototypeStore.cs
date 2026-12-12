@@ -1,6 +1,7 @@
 using System.Globalization;
 using Microsoft.Data.Sqlite;
 using SecureJournal.Core.Domain;
+using SecureJournal.Core.Security;
 using SQLitePCL;
 
 namespace SecureJournal.Web.Services;
@@ -1002,6 +1003,16 @@ public sealed partial class SqlitePrototypeStore : IPrototypeDataStore
         }
 
         return rows;
+    }
+
+    public bool HasPostQuantumEntries()
+    {
+        Initialize();
+        using var connection = OpenConnectionInternal();
+        using var command = connection.CreateCommand();
+        command.CommandText = "SELECT EXISTS(SELECT 1 FROM journal_entries WHERE subject_ciphertext LIKE $prefix)";
+        command.Parameters.AddWithValue("$prefix", PostQuantumJournalFieldEncryptor.Prefix + "%");
+        return (long)command.ExecuteScalar()! != 0;
     }
 
     public IReadOnlyList<JournalEntryRecord> LoadJournalEntries()

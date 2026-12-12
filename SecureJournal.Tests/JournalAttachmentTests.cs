@@ -20,27 +20,31 @@ namespace SecureJournal.Tests;
 
 public sealed class JournalAttachmentTests
 {
-    [MLKemFact]
-    public void PostQuantumUpgrade_PreservesMixedEntriesFilesAndExportsAcrossRestarts()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void PostQuantumUpgrade_PreservesMixedEntriesFilesAndExportsAcrossRestarts(bool ef)
     {
-        using var ctx = new AttachmentContext(true);
+        using var ctx = new AttachmentContext(ef);
         var project = ctx.App.CreateProject(new CreateProjectRequest { Name = "Encryption upgrade" });
         var old = ctx.Save(project.ProjectId, new JournalAttachmentUpload
         {
             FileName = "before.txt", Content = "before"u8.ToArray()
         });
+        Assert.False(ctx.Store.HasPostQuantumEntries());
         var key = EncryptionKeyParser.GetKeyBytes("tests-journal-key", "journal");
         var seed = RandomNumberGenerator.GetBytes(64);
         using var cipher = new PostQuantumJournalFieldEncryptor(key, seed);
         var upgraded = ctx.CreateApp(cipher);
         Assert.True(upgraded.TryLocalLogin("admin", "AdminPass123!").Success);
-        var body = new byte[AttachmentLimits.MaxFileBytes];
+        var body = new byte[ef ? AttachmentLimits.MaxFileBytes : 256];
         body[^1] = 42;
         var current = upgraded.CreateJournalEntry(new CreateJournalEntryRequest
         {
             ProjectId = project.ProjectId, Subject = "After upgrade", Description = "With a file",
             Attachments = [new JournalAttachmentUpload { FileName = "after.bin", Content = body }]
         });
+        Assert.True(ctx.Store.HasPostQuantumEntries());
         var stored = ctx.Store.LoadJournalEntries();
         Assert.StartsWith("v1.", stored.Single(e => e.RecordId == old.RecordId).SubjectCiphertext);
         var record = stored.Single(e => e.RecordId == current.RecordId);

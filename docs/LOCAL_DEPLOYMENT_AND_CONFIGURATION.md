@@ -67,7 +67,8 @@ Recommended workflow:
 ### Security
 
 - `Security:JournalEncryptionKey`
-- `Security:PostQuantum:Enabled` (default `false`) and `Security:PostQuantum:PrivateSeedPath` (default empty). Follow the [setup and backup procedure](POST_QUANTUM_ENCRYPTION.md) before enabling ML-KEM-768.
+- `Security:PostQuantum:Enabled` defaults to `true`. Remove an explicit `false` from older settings to use the default.
+- `Security:PostQuantum:KeyDirectory` overrides the automatic seed directory. `Security:PostQuantum:PrivateSeedPath` selects an existing seed file and takes precedence. See the [setup and backup procedure](POST_QUANTUM_ENCRYPTION.md).
 - `Security:LocalPasswordMinLength`
 - `Security:LocalPasswordRequireUppercase`
 - `Security:LocalPasswordRequireLowercase`
@@ -372,6 +373,7 @@ The provided `docker-compose.yml` maps:
 
 - app HTTP port: `8080`
 - persistent DB data volume: `securejournal-data`
+- The `securejournal-keys` volume holds the ML-KEM seed at `/data/keys/journal-mlkem.key`. Preserve it on upgrades.
 - logs volume: `securejournal-logs`
 - non-root runtime user: `10001:10001` (rootless app process)
 

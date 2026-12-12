@@ -18,11 +18,13 @@ ARG APP_GID=10001
 RUN apk upgrade --no-cache \
     && addgroup -g ${APP_GID} appgroup \
     && adduser -D -H -u ${APP_UID} -G appgroup -h /home/appuser -s /sbin/nologin appuser \
-    && mkdir -p /data /app/logs /home/appuser \
+    && mkdir -p /data/keys /app/logs /home/appuser \
     && chown -R appuser:appgroup /app /data /home/appuser
 
 ENV ASPNETCORE_URLS=http://+:8080
 ENV ASPNETCORE_ENVIRONMENT=Production
+ENV Security__PostQuantum__Enabled=true
+ENV Security__PostQuantum__KeyDirectory=/data/keys
 
 EXPOSE 8080
 

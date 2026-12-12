@@ -3,7 +3,7 @@
 ## Prerequisites
 
 - `.NET SDK 10.0.405`, exactly as pinned in `global.json`. A .NET 10 or later host also checks the ignored `.artifacts/dotnet` directory for a local SDK if the system installation lacks this version.
-- The [post-quantum tests](POST_QUANTUM_ENCRYPTION.md) need a native ML-KEM provider. Set `SECUREJOURNAL_REQUIRE_MLKEM_TESTS=true` to require them locally as CI does.
+- The [post-quantum tests](POST_QUANTUM_ENCRYPTION.md) run with managed ML-KEM on hosts without native support. Set `SECUREJOURNAL_REQUIRE_MLKEM_TESTS=true` to require native interoperability coverage as CI does.
 - PowerShell (examples below use Windows PowerShell/PowerShell)
 - Optional: trusted local HTTPS dev certificate
   - `dotnet dev-certs https --trust`
@@ -172,14 +172,19 @@ Build image from repository root:
 docker build -t securejournal:local .
 ```
 
-Run with explicit environment values:
+Set `Security__JournalEncryptionKey` and `BootstrapAdmin__Password` in your
+shell or secret manager. Reuse the same named volumes on every run.
 
 ```powershell
 docker run --rm -p 8080:8080 `
-  -e Security__JournalEncryptionKey="replace-with-strong-key" `
-  -e BootstrapAdmin__Password="ChangeMe123!" `
+  -v securejournal-data:/data -v securejournal-keys:/data/keys `
+  -e ConnectionStrings__SecureJournalSqlite="Data Source=/data/securejournal.db" `
+  -e Security__JournalEncryptionKey -e BootstrapAdmin__Password `
   securejournal:local
 ```
+
+The [ML-KEM seed](POST_QUANTUM_ENCRYPTION.md) is created in `/data/keys`
+on first use. Back it up separately from the journal key.
 
 Rootless container runtime:
 

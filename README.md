@@ -40,7 +40,7 @@ It is designed for:
 ## Security/Behavior Highlights
 
 - Journal fields, attachment filenames, and file contents are encrypted before database storage
-- [Optional post-quantum encryption](docs/POST_QUANTUM_ENCRYPTION.md) adds ML-KEM-768 to AES-256-GCM for new entries and files. Existing records stay readable with the original journal key.
+- [ML-KEM-768 and AES-256-GCM](docs/POST_QUANTUM_ENCRYPTION.md) protect new entries and files by default. Existing records stay readable with the original journal key.
 - Audit details are plaintext with SHA-256 checksums
 - Per-browser authenticated sessions (cookie expiration configurable; default 8 hours)
 - Password hashing + configurable password complexity policy
@@ -109,6 +109,7 @@ Container runtime security:
 
 - The image runs as a non-root user (`UID/GID 10001`) by default.
 - `docker-compose.yml` also pins the runtime user to `10001:10001`.
+- Compose persists the automatically generated ML-KEM seed in `securejournal-keys`. With plain `docker run`, persist `/data/keys` across container replacements. [Back up the seed](docs/POST_QUANTUM_ENCRYPTION.md) separately from the journal key.
 
 Azure App Service health check:
 
@@ -138,16 +139,22 @@ See `docs/LOCAL_DEPLOYMENT_AND_CONFIGURATION.md` for more details.
 - Detailed specification and replication baseline: `SPECIFICATION.md`
 - Legacy install/run instructions (still valid, less detailed): `INSTALL_INSTRUCTIONS.md`
 - Changelog / release history: `CHANGELOG.md`
-- [Release notes for 0.25.0](docs/release_notes/v0.25.0.md)
+- [Release notes for 0.26.0](docs/release_notes/v0.26.0.md)
 - Sanitized config templates:
 
 ---
 
+## 0.26.0 Release
+
+Docker and manual installs now use ML-KEM-768 by default for new entries and
+attachments. Keep the original journal key and back up the seed separately.
+See the [upgrade and backup notes](docs/release_notes/v0.26.0.md).
+
 ## 0.25.0 Release
 
-Optional ML-KEM-768 key protection is available for new journal entries and
-attachments. Existing records stay readable with the original journal key.
-Read the [upgrade and backup guidance](docs/release_notes/v0.25.0.md) before enabling it.
+Version 0.25.0 introduced ML-KEM-768 key protection for new journal entries and
+attachments. See the [release notes](docs/release_notes/v0.25.0.md) and
+[current backup guidance](docs/POST_QUANTUM_ENCRYPTION.md).
 
 ## 0.24.3 Release
 

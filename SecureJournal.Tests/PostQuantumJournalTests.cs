@@ -7,33 +7,25 @@ using Xunit;
 
 namespace SecureJournal.Tests;
 
-internal sealed class MLKemFactAttribute : FactAttribute
-{
-    public MLKemFactAttribute()
-    {
-        if (!MLKem.IsSupported && Environment.GetEnvironmentVariable("SECUREJOURNAL_REQUIRE_MLKEM_TESTS") != "true")
-            Skip = "The native cryptography provider does not support ML-KEM.";
-    }
-}
-
 public sealed class PostQuantumJournalTests
 {
     private static readonly JournalFieldContext Context = new(Guid.NewGuid(), Guid.NewGuid(), JournalField.Subject);
     private readonly byte[] _key = RandomNumberGenerator.GetBytes(32);
     private readonly byte[] _seed = RandomNumberGenerator.GetBytes(64);
 
-    private IConfiguration Settings(string? enabled, string? path) => new ConfigurationBuilder()
+    private IConfiguration Settings(string? enabled, string? path, string? directory = null) => new ConfigurationBuilder()
         .AddInMemoryCollection(new Dictionary<string, string?>
         {
             ["Security:JournalEncryptionKey"] = Convert.ToBase64String(_key),
             ["Security:PostQuantum:Enabled"] = enabled,
+            ["Security:PostQuantum:KeyDirectory"] = directory,
             ["Security:PostQuantum:PrivateSeedPath"] = path
         }).Build();
 
     [Fact]
-    public void DefaultWritesV1AndCannotReadV2()
+    public void ExplicitOptOutWritesV1AndCannotReadV2()
     {
-        var legacy = JournalEncryption.Create(Settings(null, null));
+        var legacy = JournalEncryption.Create(Settings("false", null), () => false);
         var payload = legacy.Encrypt("legacy", Context);
         Assert.StartsWith("v1.", payload);
         Assert.Equal("legacy", legacy.Decrypt(payload, Context));
@@ -41,14 +33,13 @@ public sealed class PostQuantumJournalTests
     }
 
     [Theory]
-    [InlineData("true", null)]
     [InlineData("true", " ")]
     [InlineData("true", "seed.key")]
     [InlineData("false", "seed.key")]
     [InlineData("yes", null)]
-    public void ConfigurationRejectsPartialOrInvalidOptIn(string enabled, string? path)
+    public void ConfigurationRejectsInvalidSettings(string enabled, string? path)
     {
-        Assert.Throws<InvalidOperationException>(() => JournalEncryption.Create(Settings(enabled, path)));
+        Assert.Throws<InvalidOperationException>(() => JournalEncryption.Create(Settings(enabled, path), () => false));
     }
 
     [Fact]
@@ -61,33 +52,28 @@ public sealed class PostQuantumJournalTests
             foreach (var size in new[] { 0, 63, 65 })
             {
                 File.WriteAllBytes(path, new byte[size]);
-                Assert.Throws<InvalidOperationException>(() => JournalEncryption.Create(settings));
+                Assert.Throws<InvalidOperationException>(() => JournalEncryption.Create(settings, () => false));
             }
             File.WriteAllBytes(path, new byte[64]);
-            Assert.Throws<ArgumentException>(() => JournalEncryption.Create(settings));
+            Assert.Throws<ArgumentException>(() => JournalEncryption.Create(settings, () => false));
         }
         finally
         {
             File.Delete(path);
         }
-        Assert.Throws<FileNotFoundException>(() => JournalEncryption.Create(Settings("true", path)));
+        Assert.Throws<FileNotFoundException>(() => JournalEncryption.Create(Settings("true", path), () => false));
     }
 
     [Fact]
-    public void ValidOptInRequiresNativeProvider()
+    public void ExplicitSeedWorksWithDefaultSettingsAndIsNeverReplaced()
     {
         var path = Path.GetTempFileName();
         try
         {
             File.WriteAllBytes(path, _seed);
-            var settings = Settings("true", path);
-            if (!MLKem.IsSupported)
-            {
-                Assert.Throws<PlatformNotSupportedException>(() => JournalEncryption.Create(settings));
-                return;
-            }
-
-            using var configured = Assert.IsType<PostQuantumJournalFieldEncryptor>(JournalEncryption.Create(settings));
+            var settings = Settings(null, path);
+            using var configured = Assert.IsType<PostQuantumJournalFieldEncryptor>(JournalEncryption.Create(settings, () => false));
+            Assert.Equal(_seed, File.ReadAllBytes(path));
             var payload = configured.Encrypt("new", Context);
             Assert.StartsWith("v2.", payload);
             using var restarted = new PostQuantumJournalFieldEncryptor(_key, _seed);
@@ -101,7 +87,79 @@ public sealed class PostQuantumJournalTests
         }
     }
 
-    [MLKemFact]
+    [Theory]
+    [InlineData(null)]
+    [InlineData("true")]
+    public void DefaultCreatesPrivateSeedOnceAndReadsBothFormatsAfterRestart(string? enabled)
+    {
+        var root = Directory.CreateTempSubdirectory("securejournal-");
+        try
+        {
+            var directory = Path.Combine(root.FullName, "keys");
+            var config = Settings(enabled, "", directory);
+            using var first = Assert.IsType<PostQuantumJournalFieldEncryptor>(JournalEncryption.Create(config, () => false));
+            var path = Path.Combine(directory, JournalEncryption.SeedFileName);
+            var original = File.ReadAllBytes(path);
+            Assert.Equal(64, original.Length);
+            var legacy = new JournalFieldEncryptor(_key).Encrypt("legacy", Context);
+            var current = first.Encrypt("current", Context);
+            Assert.StartsWith("v2.", current);
+            using var second = Assert.IsType<PostQuantumJournalFieldEncryptor>(JournalEncryption.Create(config, () => true));
+            Assert.Equal("legacy", second.Decrypt(legacy, Context));
+            Assert.Equal("current", second.Decrypt(current, Context));
+            Assert.Equal(original, File.ReadAllBytes(path));
+
+            File.WriteAllBytes(path, new byte[7]);
+            Assert.Throws<InvalidOperationException>(() => JournalEncryption.Create(config, () => false));
+            Assert.Equal(7, new FileInfo(path).Length);
+            File.Delete(path);
+            Assert.Throws<InvalidOperationException>(() => JournalEncryption.Create(config, () => true));
+            Assert.False(File.Exists(path));
+        }
+        finally
+        {
+            root.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
+    public void ConcurrentFirstStartsUseTheSameSeed()
+    {
+        var root = Directory.CreateTempSubdirectory("securejournal-");
+        try
+        {
+            var config = Settings(null, null, root.FullName);
+            var values = new string[16];
+            Parallel.For(0, values.Length, i =>
+            {
+                using var cipher = Assert.IsType<PostQuantumJournalFieldEncryptor>(JournalEncryption.Create(config, () => false));
+                values[i] = cipher.Encrypt("entry", Context);
+            });
+            Assert.Single(root.GetFiles());
+            using var reader = Assert.IsType<PostQuantumJournalFieldEncryptor>(JournalEncryption.Create(config, () => true));
+            Assert.All(values, v => Assert.Equal("entry", reader.Decrypt(v, Context)));
+        }
+        finally
+        {
+            root.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
+    public void NativeAndManagedMlKemUseTheSameSeedAndEnvelope()
+    {
+        if (Environment.GetEnvironmentVariable("SECUREJOURNAL_REQUIRE_MLKEM_TESTS") == "true")
+            Assert.True(MLKem.IsSupported, "CI requires coverage of the native provider as well as managed ML-KEM.");
+
+        using var platform = new PostQuantumJournalFieldEncryptor(_key, _seed);
+        using var managed = new PostQuantumJournalFieldEncryptor(_key, _seed, useNative: false);
+        var value = managed.Encrypt("managed", Context);
+        Assert.Equal("managed", platform.Decrypt(value, Context));
+        Assert.Equal("platform", managed.Decrypt(platform.Encrypt("platform", Context), Context));
+        Assert.Throws<AuthenticationTagMismatchException>(() => managed.Decrypt(value, Context with { Field = JournalField.Notes }));
+    }
+
+    [Fact]
     public void RoundTripsConcurrentEmptyAndUnicodeValuesWithIndependentEncapsulations()
     {
         using var cipher = new PostQuantumJournalFieldEncryptor(_key, _seed);
@@ -115,7 +173,7 @@ public sealed class PostQuantumJournalTests
         Assert.Equal(payloads.Length, payloads.Select(p => p[..64]).Distinct().Count());
     }
 
-    [MLKemFact]
+    [Fact]
     public void RequiresBothSecretsAndOriginalRecordAndField()
     {
         using var cipher = new PostQuantumJournalFieldEncryptor(_key, _seed);
@@ -133,7 +191,7 @@ public sealed class PostQuantumJournalTests
             Assert.Throws<AuthenticationTagMismatchException>(() => cipher.Decrypt(payload, wrong));
     }
 
-    [MLKemFact]
+    [Fact]
     public void RejectsAlteredEncapsulationNonceTagBodyAndMalformedFormats()
     {
         using var cipher = new PostQuantumJournalFieldEncryptor(_key, _seed);
@@ -150,7 +208,7 @@ public sealed class PostQuantumJournalTests
         Assert.Throws<InvalidOperationException>(() => cipher.Decrypt("v1." + payload[3..], Context));
     }
 
-    [MLKemFact]
+    [Fact]
     public void ReadsIndependentOpenSslEnvelope()
     {
         // Fixed test vector generated with OpenSSL pkeyutl -encap and Python cryptography
@@ -177,5 +235,7 @@ public sealed class PostQuantumJournalTests
             "2Bg-wozbUZQ66U-E1N3GCUOzGXTm-cO118krVnhOuZKFE4lv_5-2ouwWu21hXySKHX7mvUYWgBcqXVw4gsAAQIDBAUGBwgJCgu" +
             "b5c6pHIXcrltwIERiA5v1JGWsAM3vREQ9Nqir-zRjdzQz7IE";
         Assert.Equal("interoperability ✓", cipher.Decrypt(payload, context));
+        using var managed = new PostQuantumJournalFieldEncryptor(sequence.AsSpan(64), sequence.AsSpan(0, 64), useNative: false);
+        Assert.Equal("interoperability ✓", managed.Decrypt(payload, context));
     }
 }

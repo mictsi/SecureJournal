@@ -69,7 +69,7 @@ Current settings include:
 
 - `ConnectionStrings:*`
 - `Security:JournalEncryptionKey`
-- [Optional post-quantum encryption](docs/POST_QUANTUM_ENCRYPTION.md) requires a separately backed-up ML-KEM seed. Keep the existing journal key.
+- [Post-quantum encryption](docs/POST_QUANTUM_ENCRYPTION.md) is enabled by default. Keep the existing journal key and separately back up the automatically generated `journal-mlkem.key`. Remove any old `Security:PostQuantum:Enabled=false` override to use the default.
 - `Authentication:EnableLocalLogin`
 - `Authentication:EnableOidc`
 - `Authentication:OidcProviderName`
@@ -183,6 +183,7 @@ docker compose up --build
 Container security note:
 
 - The container runs as non-root user `10001:10001` (rootless app process).
+- Keep the `securejournal-keys` volume across upgrades. If you already use an external seed, keep the same [secret mount](docs/POST_QUANTUM_ENCRYPTION.md#existing-seeds-and-shared-databases).
 
 Example Azure script usage:
 

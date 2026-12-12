@@ -18,6 +18,8 @@ services:
       ConnectionStrings__SecureJournalSqlite: "Data Source=/data/securejournal.db"
       ConnectionStrings__SecureJournalIdentitySqlite: "Data Source=/data/securejournal.identity.db"
       Security__JournalEncryptionKey: "${SECUREJOURNAL_JOURNAL_ENCRYPTION_KEY:?Set a strong journal encryption key}"
+      Security__PostQuantum__Enabled: "${Security__PostQuantum__Enabled:-true}"
+      Security__PostQuantum__KeyDirectory: "/data/keys"
       BootstrapAdmin__Username: "${SECUREJOURNAL_BOOTSTRAP_ADMIN_USERNAME:-admin}"
       BootstrapAdmin__DisplayName: "${SECUREJOURNAL_BOOTSTRAP_ADMIN_DISPLAYNAME:-Startup Administrator}"
       BootstrapAdmin__Password: "${SECUREJOURNAL_BOOTSTRAP_ADMIN_PASSWORD:?Set a strong bootstrap administrator password}"
@@ -27,9 +29,11 @@ services:
       Authentication__EnableAspNetIdentity: "true"
     volumes:
       - securejournal-data:/data
+      - securejournal-keys:/data/keys
       - securejournal-logs:/app/logs
     restart: unless-stopped
 
 volumes:
   securejournal-data:
+  securejournal-keys:
   securejournal-logs:

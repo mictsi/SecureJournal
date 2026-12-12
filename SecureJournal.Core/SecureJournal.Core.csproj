@@ -6,4 +6,9 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
 
+  <ItemGroup>
+    <PackageReference Include="BouncyCastle.Cryptography" />
+    <InternalsVisibleTo Include="SecureJournal.Tests" />
+  </ItemGroup>
+
 </Project>

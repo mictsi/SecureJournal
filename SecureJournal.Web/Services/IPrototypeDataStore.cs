@@ -25,6 +25,7 @@ public interface IPrototypeDataStore
     IReadOnlyList<StoredGroupMemberNameRow> LoadGroupMemberNames(IReadOnlyCollection<Guid> groupIds);
     IReadOnlyList<StoredGroupProjectCodeRow> LoadGroupProjectCodes(IReadOnlyCollection<Guid> groupIds);
     IReadOnlyList<JournalEntryRecord> LoadJournalEntries();
+    bool HasPostQuantumEntries();
     IReadOnlyList<AuditLogRecord> LoadAuditLogs();
     IReadOnlyList<JournalAttachmentRecord> LoadJournalAttachmentMetadata(Guid entryId);
     IReadOnlyList<JournalAttachmentRecord> LoadJournalAttachmentMetadata(IReadOnlyCollection<Guid> entryIds);

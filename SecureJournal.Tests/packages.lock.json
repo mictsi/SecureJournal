@@ -209,7 +209,10 @@
         }
       },
       "securejournal.core": {
-        "type": "Project"
+        "type": "Project",
+        "dependencies": {
+          "BouncyCastle.Cryptography": "[2.7.0, )"
+        }
       },
       "securejournal.web": {
         "type": "Project",
@@ -225,7 +228,7 @@
           "Microsoft.EntityFrameworkCore.Sqlite": "[10.0.16, )",
           "Npgsql.EntityFrameworkCore.PostgreSQL": "[10.0.4, )",
           "SQLitePCLRaw.bundle_e_sqlite3": "[3.0.5, )",
-          "SecureJournal.Core": "[0.25.0, )",
+          "SecureJournal.Core": "[0.26.0, )",
           "TinyMCE": "[8.11.1, )"
         }
       },
@@ -265,6 +268,12 @@
         "dependencies": {
           "Azure.Core": "1.53.0"
         }
+      },
+      "BouncyCastle.Cryptography": {
+        "type": "CentralTransitive",
+        "requested": "[2.7.0, )",
+        "resolved": "2.7.0",
+        "contentHash": "U+12df8UEWHgBi04YVf/Lgi2dy3SItlIYvHjjEVa/BngCQIzDCDRBk50DDByCfDvSbe5pRNFr3b7UrVK2kMcLw=="
       },
       "HtmlSanitizer": {
         "type": "CentralTransitive",

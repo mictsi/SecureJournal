@@ -1,3 +1,12 @@
+# 0.26.0 - 2026-12-12
+
+## ML-KEM enabled by default
+- Protect new entries and attachments with ML-KEM-768 and AES-256-GCM in Docker and manual installations. Keep existing AES-GCM records readable.
+- Generate and reuse a seed on first start, preserve external seed mounts and stop startup if the original seed is missing for v2 entries.
+- Persist the seed in a dedicated Compose volume and leave file permissions to the host.
+- Use Bouncy Castle 2.7.0 for ML-KEM on hosts without native support.
+- See the [0.26.0 upgrade and backup notes](docs/release_notes/v0.26.0.md).
+
 # 0.25.0 - 2026-12-12
 
 ## Optional post-quantum encryption

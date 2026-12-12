@@ -1,5 +1,4 @@
 using System.Security.Claims;
-using System.Security.Cryptography;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
@@ -21,8 +20,8 @@ public sealed class CsrfEndpointIntegrationTests
     public Task AttachmentDownload_RequiresLoginAndForcesDownloadWithNoCaching()
         => VerifyAttachmentDownloadAsync(postQuantum: false);
 
-    [MLKemFact]
-    public Task PostQuantumConfiguration_ProtectsJournalAndFileThroughHostedApp()
+    [Fact]
+    public Task PostQuantumDefault_ProtectsJournalAndFileThroughHostedApp()
         => VerifyAttachmentDownloadAsync(postQuantum: true);
 
     private static async Task VerifyAttachmentDownloadAsync(bool postQuantum)
@@ -243,7 +242,7 @@ public sealed class CsrfEndpointIntegrationTests
         private readonly string _dbDirectory;
         private readonly Dictionary<string, string?> _previousEnvironmentValues = new(StringComparer.Ordinal);
 
-        public SecureJournalWebAppFactory(bool postQuantum = false)
+        public SecureJournalWebAppFactory(bool postQuantum = true)
         {
             var repoRoot = FindRepoRoot(AppContext.BaseDirectory);
             _dbDirectory = Path.Combine(repoRoot, ".artifacts", "tests", "web-int", Guid.NewGuid().ToString("N"));
@@ -262,11 +261,9 @@ public sealed class CsrfEndpointIntegrationTests
             SetEnvironmentOverride("Authentication__EnableAspNetIdentity", "true");
             SetEnvironmentOverride("Authentication__EnableOidc", "false");
             SetEnvironmentOverride("Security__JournalEncryptionKey", "tests-journal-key");
-            var path = Path.Combine(_dbDirectory, "test-mlkem.key");
-            if (postQuantum)
-                File.WriteAllBytes(path, RandomNumberGenerator.GetBytes(64));
-            SetEnvironmentOverride("Security__PostQuantum__Enabled", postQuantum.ToString());
-            SetEnvironmentOverride("Security__PostQuantum__PrivateSeedPath", postQuantum ? path : null);
+            SetEnvironmentOverride("Security__PostQuantum__Enabled", postQuantum ? null : "false");
+            SetEnvironmentOverride("Security__PostQuantum__PrivateSeedPath", null);
+            SetEnvironmentOverride("Security__PostQuantum__KeyDirectory", Path.Combine(_dbDirectory, "keys"));
             SetEnvironmentOverride("BootstrapAdmin__Username", "admin");
             SetEnvironmentOverride("BootstrapAdmin__DisplayName", "Startup Admin");
             SetEnvironmentOverride("BootstrapAdmin__Password", "AdminPass123!");

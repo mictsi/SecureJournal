@@ -3,6 +3,7 @@ using Microsoft.Data.Sqlite;
 using Microsoft.Data.SqlClient;
 using System.Data;
 using SecureJournal.Core.Domain;
+using SecureJournal.Core.Security;
 using SecureJournal.Web.Infrastructure.Persistence;
 
 namespace SecureJournal.Web.Services;
@@ -565,6 +566,13 @@ public sealed partial class EfCorePrototypeStore : IPrototypeDataStore
             .OrderBy(x => x.GroupId)
             .ThenBy(x => x.ProjectCode)
             .ToList();
+    }
+
+    public bool HasPostQuantumEntries()
+    {
+        Initialize();
+        using var db = _dbFactory.CreateDbContext();
+        return db.JournalEntries.Any(e => e.SubjectCiphertext.StartsWith(PostQuantumJournalFieldEncryptor.Prefix));
     }
 
     public IReadOnlyList<JournalEntryRecord> LoadJournalEntries()

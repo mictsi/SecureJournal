@@ -1,9 +1,11 @@
 using System.Security.Claims;
+using System.Security.Cryptography;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using SecureJournal.Core.Application;
 using SecureJournal.Web.Infrastructure.Identity;
+using SecureJournal.Web.Services;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.Configuration;
@@ -16,9 +18,16 @@ namespace SecureJournal.Tests;
 public sealed class CsrfEndpointIntegrationTests
 {
     [Fact]
-    public async Task AttachmentDownload_RequiresLoginAndForcesDownloadWithNoCaching()
+    public Task AttachmentDownload_RequiresLoginAndForcesDownloadWithNoCaching()
+        => VerifyAttachmentDownloadAsync(postQuantum: false);
+
+    [MLKemFact]
+    public Task PostQuantumConfiguration_ProtectsJournalAndFileThroughHostedApp()
+        => VerifyAttachmentDownloadAsync(postQuantum: true);
+
+    private static async Task VerifyAttachmentDownloadAsync(bool postQuantum)
     {
-        await using var factory = new SecureJournalWebAppFactory();
+        await using var factory = new SecureJournalWebAppFactory(postQuantum);
         using var client = factory.CreateSecureClient();
         using var signInPage = await client.GetAsync("/");
         var document = new HtmlParser().ParseDocument(await signInPage.Content.ReadAsStringAsync());
@@ -40,6 +49,12 @@ public sealed class CsrfEndpointIntegrationTests
                 Attachments = new[] { new JournalAttachmentUpload { FileName = "evil.html", ContentType = "text/html", Content = "<script>alert(1)</script>"u8.ToArray() } }
             });
             attachmentId = entry.Attachments.Single().AttachmentId;
+            var store = scope.ServiceProvider.GetRequiredService<IPrototypeDataStore>();
+            var storedFile = store.LoadJournalAttachment(attachmentId)!;
+            var prefix = postQuantum ? "v2." : "v1.";
+            Assert.StartsWith(prefix, store.LoadJournalEntries().Single(e => e.RecordId == entry.RecordId).SubjectCiphertext);
+            Assert.StartsWith(prefix, storedFile.FileNameCiphertext);
+            Assert.StartsWith(prefix, storedFile.ContentCiphertext);
             accessor.HttpContext = null;
             await tickets.RemoveAsync(ticketId);
         }
@@ -228,7 +243,7 @@ public sealed class CsrfEndpointIntegrationTests
         private readonly string _dbDirectory;
         private readonly Dictionary<string, string?> _previousEnvironmentValues = new(StringComparer.Ordinal);
 
-        public SecureJournalWebAppFactory()
+        public SecureJournalWebAppFactory(bool postQuantum = false)
         {
             var repoRoot = FindRepoRoot(AppContext.BaseDirectory);
             _dbDirectory = Path.Combine(repoRoot, ".artifacts", "tests", "web-int", Guid.NewGuid().ToString("N"));
@@ -247,6 +262,11 @@ public sealed class CsrfEndpointIntegrationTests
             SetEnvironmentOverride("Authentication__EnableAspNetIdentity", "true");
             SetEnvironmentOverride("Authentication__EnableOidc", "false");
             SetEnvironmentOverride("Security__JournalEncryptionKey", "tests-journal-key");
+            var path = Path.Combine(_dbDirectory, "test-mlkem.key");
+            if (postQuantum)
+                File.WriteAllBytes(path, RandomNumberGenerator.GetBytes(64));
+            SetEnvironmentOverride("Security__PostQuantum__Enabled", postQuantum.ToString());
+            SetEnvironmentOverride("Security__PostQuantum__PrivateSeedPath", postQuantum ? path : null);
             SetEnvironmentOverride("BootstrapAdmin__Username", "admin");
             SetEnvironmentOverride("BootstrapAdmin__DisplayName", "Startup Admin");
             SetEnvironmentOverride("BootstrapAdmin__Password", "AdminPass123!");
@@ -291,7 +311,7 @@ public sealed class CsrfEndpointIntegrationTests
             }
         }
 
-        private void SetEnvironmentOverride(string key, string value)
+        private void SetEnvironmentOverride(string key, string? value)
         {
             if (!_previousEnvironmentValues.ContainsKey(key))
             {

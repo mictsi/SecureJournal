@@ -57,10 +57,8 @@ builder.Services.AddRazorComponents()
 builder.Services.AddCascadingAuthenticationState();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddSingleton<IChecksumService, Sha256ChecksumService>();
-builder.Services.AddSingleton<IJournalFieldEncryptor>(_ =>
-    new JournalFieldEncryptor(EncryptionKeyParser.GetKeyBytes(
-        builder.Configuration["Security:JournalEncryptionKey"],
-        "journal")));
+builder.Services.AddSingleton<IJournalFieldEncryptor>(sp =>
+    JournalEncryption.Create(sp.GetRequiredService<IConfiguration>()));
 builder.Services.AddSingleton<IAuditFieldEncryptor, PlaintextAuditFieldEncryptor>();
 builder.Services.AddSingleton<IJournalEntryRecordFactory, JournalEntryRecordFactory>();
 builder.Services.AddSingleton<IAuditLogRecordFactory, AuditLogRecordFactory>();
@@ -99,6 +97,8 @@ builder.Services.Configure<ForwardedHeadersOptions>(options =>
 });
 
 var app = builder.Build();
+// Validate the encryption configuration before opening or modifying any databases.
+_ = app.Services.GetRequiredService<IJournalFieldEncryptor>();
 var oidcRoleMappings = app.Services.GetRequiredService<OidcRoleGroupMappings>();
 app.Logger.LogInformation(
     "OIDC role-group mappings configured: GroupClaimType={GroupClaimType}, RolesMapped={RolesMapped}",
@@ -399,6 +399,9 @@ app.MapRazorComponents<App>()
 try
 {
     await app.InitializeProductionIdentityDatabaseAsync();
+    // Load the shared journal state and verify its keys before reporting healthy.
+    using var scope = app.Services.CreateScope();
+    _ = scope.ServiceProvider.GetRequiredService<ISecureJournalAppService>();
 }
 catch (Exception ex)
 {

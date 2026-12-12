@@ -40,6 +40,8 @@ jobs:
         run: npm --prefix scripts/frontend audit --audit-level=low
 
       - name: Run tests
+        env:
+          SECUREJOURNAL_REQUIRE_MLKEM_TESTS: "true"
         run: dotnet test SecureJournal.Tests/SecureJournal.Tests.csproj -c Debug --no-restore --logger "console;verbosity=minimal"
 
       - name: Build Docker image

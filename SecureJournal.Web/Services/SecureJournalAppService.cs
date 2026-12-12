@@ -17,7 +17,7 @@ public sealed partial class SecureJournalAppService : ISecureJournalAppService
 {
     private readonly IChecksumService _checksumService;
     private readonly IAuditFieldEncryptor _auditEncryptor;
-    private readonly IJournalFieldEncryptor _attachmentEncryptor;
+    private readonly IJournalFieldEncryptor _journalEncryptor;
     private readonly IJournalEntryRecordFactory _journalRecordFactory;
     private readonly IAuditLogRecordFactory _auditRecordFactory;
     private readonly IRecordViewMapper _recordViewMapper;
@@ -64,6 +64,7 @@ public sealed partial class SecureJournalAppService : ISecureJournalAppService
     public SecureJournalAppService(
         IChecksumService checksumService,
         IAuditFieldEncryptor auditEncryptor,
+        IJournalFieldEncryptor journalEncryptor,
         IJournalEntryRecordFactory journalRecordFactory,
         IAuditLogRecordFactory auditRecordFactory,
         IRecordViewMapper recordViewMapper,
@@ -81,7 +82,7 @@ public sealed partial class SecureJournalAppService : ISecureJournalAppService
     {
         _checksumService = checksumService;
         _auditEncryptor = auditEncryptor;
-        _attachmentEncryptor = new JournalFieldEncryptor(EncryptionKeyParser.GetKeyBytes(configuration["Security:JournalEncryptionKey"], "journal"));
+        _journalEncryptor = journalEncryptor;
         _journalRecordFactory = journalRecordFactory;
         _auditRecordFactory = auditRecordFactory;
         _recordViewMapper = recordViewMapper;
@@ -2997,9 +2998,9 @@ public sealed partial class SecureJournalAppService : ISecureJournalAppService
                 var selected = _journalEntries.Where(e => MatchesExportFilter(e, request.Filter));
                 if (selected.Count() > AttachmentLimits.MaxExportRows)
                     throw new ValidationException($"File exports are limited to {AttachmentLimits.MaxExportRows:N0} entries. Choose a smaller date range or one project.");
-                // Check encrypted text size before decrypting/materializing rows. This bounds
-                // the text formatter's temporary allocations as well as the archive itself.
-                if (selected.Sum(e => (long)e.SubjectCiphertext.Length + e.DescriptionCiphertext.Length + e.NotesCiphertext.Length) > 16 * 1024 * 1024)
+                // Bound formatter allocations without charging v2's fixed KEM header against the text budget.
+                if (selected.Sum(e => (long)ExportTextSize(e.SubjectCiphertext) + ExportTextSize(e.DescriptionCiphertext)
+                    + ExportTextSize(e.NotesCiphertext)) > 16 * 1024 * 1024)
                     throw new ValidationException("The journal text in this export is too large. Choose a smaller date range or one project.");
             }
 
@@ -3032,6 +3033,11 @@ public sealed partial class SecureJournalAppService : ISecureJournalAppService
                 Summary: $"Journal export ({request.Format}) with {rows.Count} row(s).");
         }
     }
+
+    private static int ExportTextSize(string value)
+        => value.StartsWith(PostQuantumJournalFieldEncryptor.Prefix, StringComparison.Ordinal)
+            ? Math.Max(0, value.Length - PostQuantumJournalFieldEncryptor.EncodedEncapsulationSize)
+            : value.Length;
 
     public ExportFileResult ExportAuditLogs(AuditExportRequest request)
     {
@@ -3079,6 +3085,17 @@ public sealed partial class SecureJournalAppService : ISecureJournalAppService
     {
         _sqliteStore.Initialize();
         _logger.LogInformation("Initializing prototype app service state from SQLite store");
+
+        // Check a subject of each format before populating shared state or accepting writes
+        // with a missing or accidentally replaced key. Each field is also verified on read.
+        var storedEntries = _sqliteStore.LoadJournalEntries();
+        foreach (var sample in storedEntries
+            .Where(e => !string.IsNullOrWhiteSpace(e.SubjectCiphertext))
+            .DistinctBy(e => e.SubjectCiphertext.StartsWith(PostQuantumJournalFieldEncryptor.Prefix, StringComparison.Ordinal)))
+        {
+            _journalEncryptor.Decrypt(sample.SubjectCiphertext,
+                new(sample.ProjectId, sample.RecordId, JournalField.Subject));
+        }
 
         var storedUsers = _sqliteStore.LoadUsers();
         foreach (var stored in storedUsers)
@@ -3204,7 +3221,7 @@ public sealed partial class SecureJournalAppService : ISecureJournalAppService
                 storedProjectGroup.GroupId));
         }
 
-        _journalEntries.AddRange(_sqliteStore.LoadJournalEntries().Where(e => knownProjectIds.Contains(e.ProjectId)));
+        _journalEntries.AddRange(storedEntries.Where(e => knownProjectIds.Contains(e.ProjectId)));
         _auditLogs.AddRange(_sqliteStore.LoadAuditLogs().Where(a => !a.ProjectId.HasValue || knownProjectIds.Contains(a.ProjectId.Value)));
         _logger.LogInformation(
             "Loaded state from SQLite: Users={Users}, Projects={Projects}, Groups={Groups}, Journals={Journals}, Audits={Audits}",

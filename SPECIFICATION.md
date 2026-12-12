@@ -166,6 +166,7 @@ For each journal entry, the system shall store:
 - Encryption key shall be supplied via configuration.
 - Keys shall never be exposed to the client/browser.
 - Encrypted fields shall include journal content and sensitive metadata as required.
+- Optional [ML-KEM-768 key protection](docs/POST_QUANTUM_ENCRYPTION.md) applies to new journal fields and attachments. It requires the existing journal key and a separate private seed. Existing AES-GCM records remain readable.
 
 ### 7.2 Audit Log Encryption
 

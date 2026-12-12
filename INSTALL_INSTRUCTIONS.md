@@ -69,6 +69,7 @@ Current settings include:
 
 - `ConnectionStrings:*`
 - `Security:JournalEncryptionKey`
+- [Optional post-quantum encryption](docs/POST_QUANTUM_ENCRYPTION.md) requires a separately backed-up ML-KEM seed. Keep the existing journal key.
 - `Authentication:EnableLocalLogin`
 - `Authentication:EnableOidc`
 - `Authentication:OidcProviderName`

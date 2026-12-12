@@ -235,7 +235,7 @@ public sealed class ProjectFavoriteTests
             var checksum = new Sha256ChecksumService();
             var journal = new JournalFieldEncryptor(EncryptionKeyParser.GetKeyBytes("tests-journal-key", "journal"));
             var audit = new PlaintextAuditFieldEncryptor();
-            return new SecureJournalAppService(checksum, audit, new JournalEntryRecordFactory(checksum, journal),
+            return new SecureJournalAppService(checksum, audit, journal, new JournalEntryRecordFactory(checksum, journal),
                 new AuditLogRecordFactory(audit, checksum), new RecordViewMapper(journal, audit), new ExportContentFormatter(), CreateStore(),
                 shared ? _shared : new PrototypeSharedState(), configuration, NullLogger<SecureJournalAppService>.Instance,
                 accessor, authenticationTickets: tickets);

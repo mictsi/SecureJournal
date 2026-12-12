@@ -5,6 +5,7 @@ using System.Text;
 using System.Text.Json;
 using SecureJournal.Core.Application;
 using SecureJournal.Core.Domain;
+using SecureJournal.Core.Security;
 
 namespace SecureJournal.Web.Services;
 
@@ -35,8 +36,10 @@ public sealed partial class SecureJournalAppService
             // Bind IDs, name and checksum inside authenticated encryption. Swapping
             // ciphertext between rows cannot silently attach another entry's file.
             var payload = new AttachmentPayload(id, entryId, name, sha256, upload.Content);
-            return new JournalAttachmentRecord(id, entryId, _attachmentEncryptor.Encrypt(name), upload.Content.LongLength,
-                sha256, _attachmentEncryptor.Encrypt(JsonSerializer.Serialize(payload)));
+            return new JournalAttachmentRecord(id, entryId,
+                _journalEncryptor.Encrypt(name, new(entryId, id, JournalField.FileName)),
+                upload.Content.LongLength, sha256,
+                _journalEncryptor.Encrypt(JsonSerializer.Serialize(payload), new(entryId, id, JournalField.FileContent)));
         }).ToList();
     }
 
@@ -63,8 +66,11 @@ public sealed partial class SecureJournalAppService
         }).ToList();
     }
 
+    private string DecryptFileName(JournalAttachmentRecord record)
+        => _journalEncryptor.Decrypt(record.FileNameCiphertext, new(record.EntryId, record.AttachmentId, JournalField.FileName));
+
     private JournalAttachmentView MapAttachment(JournalAttachmentRecord record)
-        => new(record.AttachmentId, record.EntryId, SafeAttachmentFileName(_attachmentEncryptor.Decrypt(record.FileNameCiphertext)), record.SizeBytes, record.Sha256);
+        => new(record.AttachmentId, record.EntryId, SafeAttachmentFileName(DecryptFileName(record)), record.SizeBytes, record.Sha256);
 
     private JournalEntryRecord RequireAttachmentAccess(AppUser actor, Guid entryId)
     {
@@ -115,10 +121,11 @@ public sealed partial class SecureJournalAppService
         if (record.SizeBytes < 0 || record.SizeBytes > AttachmentLimits.MaxFileBytes
             || record.ContentCiphertext.Length > AttachmentLimits.MaxFileBytes * 3)
             throw new InvalidOperationException("The stored file exceeds the supported size limit.");
-        var payload = JsonSerializer.Deserialize<AttachmentPayload>(_attachmentEncryptor.Decrypt(record.ContentCiphertext));
+        var payload = JsonSerializer.Deserialize<AttachmentPayload>(_journalEncryptor.Decrypt(
+            record.ContentCiphertext, new(record.EntryId, record.AttachmentId, JournalField.FileContent)));
         if (payload is null || payload.Content is null || payload.AttachmentId != record.AttachmentId || payload.EntryId != record.EntryId
             || payload.Content.LongLength != record.SizeBytes || payload.Sha256 != record.Sha256
-            || payload.FileName != _attachmentEncryptor.Decrypt(record.FileNameCiphertext)
+            || payload.FileName != DecryptFileName(record)
             || Convert.ToHexString(SHA256.HashData(payload.Content)) != record.Sha256)
             throw new CryptographicException("The stored file failed its integrity check.");
         return new JournalAttachmentDownload(SafeAttachmentFileName(payload.FileName), payload.Content);

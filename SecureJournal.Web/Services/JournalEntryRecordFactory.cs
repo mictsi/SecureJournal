@@ -24,17 +24,18 @@ public sealed class JournalEntryRecordFactory : IJournalEntryRecordFactory
         string notes,
         string result)
     {
+        var recordId = Guid.NewGuid();
         return new JournalEntryRecord
         {
-            RecordId = Guid.NewGuid(),
+            RecordId = recordId,
             ProjectId = projectId,
             CreatedAtUtc = createdAtUtc,
             CreatedByUserId = createdByUserId,
             CreatedByUsername = createdByUsername,
-            SubjectCiphertext = _encryptor.Encrypt(subject),
-            DescriptionCiphertext = _encryptor.Encrypt(description),
-            NotesCiphertext = _encryptor.Encrypt(notes),
-            ResultCiphertext = _encryptor.Encrypt(result),
+            SubjectCiphertext = _encryptor.Encrypt(subject, new(projectId, recordId, JournalField.Subject)),
+            DescriptionCiphertext = _encryptor.Encrypt(description, new(projectId, recordId, JournalField.Description)),
+            NotesCiphertext = _encryptor.Encrypt(notes, new(projectId, recordId, JournalField.Notes)),
+            ResultCiphertext = _encryptor.Encrypt(result, new(projectId, recordId, JournalField.Result)),
             SubjectChecksum = _checksum.ComputeHex(subject),
             DescriptionChecksum = _checksum.ComputeHex(description),
             NotesChecksum = _checksum.ComputeHex(notes),

@@ -15,6 +15,9 @@ public sealed class RecordViewMapper : IRecordViewMapper
         _auditEncryptor = auditEncryptor;
     }
 
+    private string Decrypt(JournalEntryRecord entry, JournalField field, string ciphertext)
+        => _journalEncryptor.Decrypt(ciphertext, new(entry.ProjectId, entry.RecordId, field));
+
     public JournalEntryView MapJournalEntry(JournalEntryRecord record, IReadOnlyCollection<Project> projects)
     {
         var project = projects.First(p => p.ProjectId == record.ProjectId);
@@ -25,9 +28,9 @@ public sealed class RecordViewMapper : IRecordViewMapper
             ProjectName: project.Name,
             CreatedAtUtc: record.CreatedAtUtc,
             CreatedBy: record.CreatedByUsername,
-            Subject: _journalEncryptor.Decrypt(record.SubjectCiphertext),
-            Description: _journalEncryptor.Decrypt(record.DescriptionCiphertext),
-            Notes: _journalEncryptor.Decrypt(record.NotesCiphertext),
+            Subject: Decrypt(record, JournalField.Subject, record.SubjectCiphertext),
+            Description: Decrypt(record, JournalField.Description, record.DescriptionCiphertext),
+            Notes: Decrypt(record, JournalField.Notes, record.NotesCiphertext),
             IsSoftDeleted: record.IsSoftDeleted,
             DeletedAtUtc: record.SoftDelete?.DeletedAtUtc,
             DeletedBy: record.SoftDelete?.DeletedByUsername,
@@ -82,9 +85,9 @@ public sealed class RecordViewMapper : IRecordViewMapper
             ProjectCode: project?.Code ?? "(unknown)",
             CreatedAtUtc: journalRecord.CreatedAtUtc,
             CreatedBy: journalRecord.CreatedByUsername,
-            Subject: _journalEncryptor.Decrypt(journalRecord.SubjectCiphertext),
-            Description: _journalEncryptor.Decrypt(journalRecord.DescriptionCiphertext),
-            Notes: _journalEncryptor.Decrypt(journalRecord.NotesCiphertext),
+            Subject: Decrypt(journalRecord, JournalField.Subject, journalRecord.SubjectCiphertext),
+            Description: Decrypt(journalRecord, JournalField.Description, journalRecord.DescriptionCiphertext),
+            Notes: Decrypt(journalRecord, JournalField.Notes, journalRecord.NotesCiphertext),
             IsSoftDeleted: journalRecord.IsSoftDeleted);
     }
 }

@@ -116,9 +116,9 @@ public sealed class RecordViewMapperTests
 
     private sealed class PrefixDecryptJournalEncryptor : IJournalFieldEncryptor
     {
-        public string Encrypt(string plaintext) => $"enc:{plaintext}";
+        public string Encrypt(string plaintext, JournalFieldContext context) => $"enc:{plaintext}";
 
-        public string Decrypt(string ciphertext) => $"journal:{ciphertext}";
+        public string Decrypt(string ciphertext, JournalFieldContext context) => $"journal:{ciphertext}";
     }
 
     private sealed class PrefixDecryptAuditEncryptor : IAuditFieldEncryptor

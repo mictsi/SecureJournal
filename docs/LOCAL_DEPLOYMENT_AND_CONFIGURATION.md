@@ -67,6 +67,7 @@ Recommended workflow:
 ### Security
 
 - `Security:JournalEncryptionKey`
+- `Security:PostQuantum:Enabled` (default `false`) and `Security:PostQuantum:PrivateSeedPath` (default empty). Follow the [setup and backup procedure](POST_QUANTUM_ENCRYPTION.md) before enabling ML-KEM-768.
 - `Security:LocalPasswordMinLength`
 - `Security:LocalPasswordRequireUppercase`
 - `Security:LocalPasswordRequireLowercase`

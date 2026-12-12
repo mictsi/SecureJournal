@@ -40,6 +40,7 @@ It is designed for:
 ## Security/Behavior Highlights
 
 - Journal fields, attachment filenames, and file contents are encrypted before database storage
+- [Optional post-quantum encryption](docs/POST_QUANTUM_ENCRYPTION.md) adds ML-KEM-768 to AES-256-GCM for new entries and files. Existing records stay readable with the original journal key.
 - Audit details are plaintext with SHA-256 checksums
 - Per-browser authenticated sessions (cookie expiration configurable; default 8 hours)
 - Password hashing + configurable password complexity policy
@@ -137,10 +138,16 @@ See `docs/LOCAL_DEPLOYMENT_AND_CONFIGURATION.md` for more details.
 - Detailed specification and replication baseline: `SPECIFICATION.md`
 - Legacy install/run instructions (still valid, less detailed): `INSTALL_INSTRUCTIONS.md`
 - Changelog / release history: `CHANGELOG.md`
-- Release notes: [0.24.3](docs/release_notes/v0.24.3.md)
+- [Release notes for 0.25.0](docs/release_notes/v0.25.0.md)
 - Sanitized config templates:
 
 ---
+
+## 0.25.0 Release
+
+Optional ML-KEM-768 key protection is available for new journal entries and
+attachments. Existing records stay readable with the original journal key.
+Read the [upgrade and backup guidance](docs/release_notes/v0.25.0.md) before enabling it.
 
 ## 0.24.3 Release
 

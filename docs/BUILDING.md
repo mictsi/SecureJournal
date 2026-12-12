@@ -2,7 +2,8 @@
 
 ## Prerequisites
 
-- `.NET SDK 10.0.405`, exactly as pinned in `global.json`
+- `.NET SDK 10.0.405`, exactly as pinned in `global.json`. A .NET 10 or later host also checks the ignored `.artifacts/dotnet` directory for a local SDK if the system installation lacks this version.
+- The [post-quantum tests](POST_QUANTUM_ENCRYPTION.md) need a native ML-KEM provider. Set `SECUREJOURNAL_REQUIRE_MLKEM_TESTS=true` to require them locally as CI does.
 - PowerShell (examples below use Windows PowerShell/PowerShell)
 - Optional: trusted local HTTPS dev certificate
   - `dotnet dev-certs https --trust`

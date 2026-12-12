@@ -412,8 +412,8 @@ public sealed class SimpleFileLoggerProviderTests
 
 file sealed class PrefixJournalEncryptor : IJournalFieldEncryptor
 {
-    public string Encrypt(string plaintext) => $"enc:{plaintext}";
-    public string Decrypt(string ciphertext) => ciphertext;
+    public string Encrypt(string plaintext, JournalFieldContext context) => $"enc:{plaintext}";
+    public string Decrypt(string ciphertext, JournalFieldContext context) => ciphertext;
 }
 
 file sealed class PrefixAuditEncryptor : IAuditFieldEncryptor

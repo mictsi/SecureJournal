@@ -55,6 +55,7 @@ nunit-*.xml
 
 .artifacts/
 secret.txt
+*.key
 SecureJournal.Web/appsettings.json
 SecureJournal.Web/appsettings.Development.json
 SecureJournal.Web/*.db

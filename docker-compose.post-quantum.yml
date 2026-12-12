@@ -1,0 +1,12 @@
+services:
+  securejournal:
+    environment:
+      Security__PostQuantum__Enabled: "true"
+      Security__PostQuantum__PrivateSeedPath: /run/secrets/journal-mlkem.key
+    volumes:
+      - type: bind
+        source: "${SECUREJOURNAL_MLKEM_SEED_FILE:?Set the absolute path to the saved ML-KEM seed file}"
+        target: /run/secrets/journal-mlkem.key
+        read_only: true
+        bind:
+          create_host_path: false

@@ -1764,6 +1764,7 @@ public sealed class SecureJournalAppServiceTests
         return new SecureJournalAppService(
             checksum,
             auditEncryptor,
+            journalEncryptor,
             new JournalEntryRecordFactory(checksum, journalEncryptor),
             new AuditLogRecordFactory(auditEncryptor, checksum),
             new RecordViewMapper(journalEncryptor, auditEncryptor),

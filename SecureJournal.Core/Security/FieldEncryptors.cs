@@ -9,9 +9,15 @@ public sealed class JournalFieldEncryptor : IJournalFieldEncryptor
         _inner = new AesGcmStringEncryptor(key);
     }
 
-    public string Encrypt(string plaintext) => _inner.Encrypt(plaintext);
+    public string Encrypt(string plaintext, JournalFieldContext context) => _inner.Encrypt(plaintext);
 
-    public string Decrypt(string ciphertext) => _inner.Decrypt(ciphertext);
+    public string Decrypt(string ciphertext, JournalFieldContext context)
+    {
+        if (ciphertext.StartsWith(PostQuantumJournalFieldEncryptor.Prefix, StringComparison.Ordinal))
+            throw new InvalidOperationException("This journal requires post-quantum encryption. Restore the original ML-KEM seed and enable Security:PostQuantum:Enabled.");
+
+        return _inner.Decrypt(ciphertext);
+    }
 }
 
 public sealed class AuditFieldEncryptor : IAuditFieldEncryptor

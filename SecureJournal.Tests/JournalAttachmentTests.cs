@@ -20,6 +20,59 @@ namespace SecureJournal.Tests;
 
 public sealed class JournalAttachmentTests
 {
+    [MLKemFact]
+    public void PostQuantumUpgrade_PreservesMixedEntriesFilesAndExportsAcrossRestarts()
+    {
+        using var ctx = new AttachmentContext(true);
+        var project = ctx.App.CreateProject(new CreateProjectRequest { Name = "Encryption upgrade" });
+        var old = ctx.Save(project.ProjectId, new JournalAttachmentUpload
+        {
+            FileName = "before.txt", Content = "before"u8.ToArray()
+        });
+        var key = EncryptionKeyParser.GetKeyBytes("tests-journal-key", "journal");
+        var seed = RandomNumberGenerator.GetBytes(64);
+        using var cipher = new PostQuantumJournalFieldEncryptor(key, seed);
+        var upgraded = ctx.CreateApp(cipher);
+        Assert.True(upgraded.TryLocalLogin("admin", "AdminPass123!").Success);
+        var body = new byte[AttachmentLimits.MaxFileBytes];
+        body[^1] = 42;
+        var current = upgraded.CreateJournalEntry(new CreateJournalEntryRequest
+        {
+            ProjectId = project.ProjectId, Subject = "After upgrade", Description = "With a file",
+            Attachments = [new JournalAttachmentUpload { FileName = "after.bin", Content = body }]
+        });
+        var stored = ctx.Store.LoadJournalEntries();
+        Assert.StartsWith("v1.", stored.Single(e => e.RecordId == old.RecordId).SubjectCiphertext);
+        var record = stored.Single(e => e.RecordId == current.RecordId);
+        var attachment = ctx.Store.LoadJournalAttachment(current.Attachments.Single().AttachmentId)!;
+        Assert.All(new[] { record.SubjectCiphertext, record.DescriptionCiphertext, record.NotesCiphertext,
+            record.ResultCiphertext, attachment.FileNameCiphertext, attachment.ContentCiphertext },
+            value => Assert.StartsWith("v2.", value));
+
+        Assert.Throws<InvalidOperationException>(() => ctx.CreateApp());
+        using var wrong = new PostQuantumJournalFieldEncryptor(key, RandomNumberGenerator.GetBytes(64));
+        Assert.Throws<AuthenticationTagMismatchException>(() => ctx.CreateApp(wrong));
+
+        using var restored = new PostQuantumJournalFieldEncryptor(key, seed);
+        var restarted = ctx.CreateApp(restored);
+        Assert.True(restarted.TryLocalLogin("admin", "AdminPass123!").Success);
+        var rows = restarted.GetJournalEntries(project.ProjectId);
+        Assert.Equal(2, rows.Count);
+        Assert.Equal("After upgrade", rows.Single(e => e.RecordId == current.RecordId).Subject);
+        Assert.Equal("before"u8.ToArray(), restarted.DownloadJournalAttachment(old.Attachments.Single().AttachmentId).Content);
+        Assert.Equal(body, restarted.DownloadJournalAttachment(attachment.AttachmentId).Content);
+        Assert.Contains(restarted.SearchAuditLogs(new AuditSearchFilter { ProjectId = project.ProjectId }),
+            a => a.RelatedJournalEntry?.Subject == "After upgrade");
+        var result = restarted.ExportJournalEntries(new JournalExportRequest
+        {
+            IncludeAttachments = true, Filter = new JournalExportFilter { ProjectId = project.ProjectId }
+        });
+        using var archive = new ZipArchive(new MemoryStream(result.ContentBytes!));
+        Assert.Equal(2, result.RowCount);
+        Assert.Contains(archive.Entries, e => e.Name.EndsWith("-before.txt", StringComparison.Ordinal));
+        Assert.Contains(archive.Entries, e => e.Name.EndsWith("-after.bin", StringComparison.Ordinal) && e.Length == body.Length);
+    }
+
     [Fact]
     public void Save_DoesNotReadAttachmentMetadata_AndListsAndExportsBatchTheirMetadataReads()
     {
@@ -429,13 +482,13 @@ public sealed class JournalAttachmentTests
             App = CreateApp();
             Login();
         }
-        public SecureJournalAppService CreateApp()
+        public SecureJournalAppService CreateApp(IJournalFieldEncryptor? journal = null)
         {
             Store = _ef ? new EfCorePrototypeStore(new TestDbFactory($"Data Source={_path};Foreign Keys=True", Reads)) : new SqlitePrototypeStore(_configuration);
             var checksum = new Sha256ChecksumService();
-            var journal = new JournalFieldEncryptor(EncryptionKeyParser.GetKeyBytes("tests-journal-key", "journal"));
+            journal ??= new JournalFieldEncryptor(EncryptionKeyParser.GetKeyBytes("tests-journal-key", "journal"));
             var audit = new PlaintextAuditFieldEncryptor();
-            return new SecureJournalAppService(checksum, audit, new JournalEntryRecordFactory(checksum, journal),
+            return new SecureJournalAppService(checksum, audit, journal, new JournalEntryRecordFactory(checksum, journal),
                 new AuditLogRecordFactory(audit, checksum), new RecordViewMapper(journal, audit), new ExportContentFormatter(), Store,
                 new PrototypeSharedState(), _configuration, NullLogger<SecureJournalAppService>.Instance);
         }

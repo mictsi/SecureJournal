@@ -39,7 +39,9 @@ public sealed class AesGcmStringEncryptor
             Convert.ToBase64String(ciphertext));
     }
 
-    public string Decrypt(string payload)
+    public string Decrypt(string payload) => Decrypt(payload, _key);
+
+    internal static string Decrypt(string payload, ReadOnlySpan<byte> key)
     {
         if (string.IsNullOrWhiteSpace(payload))
         {
@@ -57,7 +59,7 @@ public sealed class AesGcmStringEncryptor
         var ciphertext = Convert.FromBase64String(parts[3]);
 
         var plaintext = new byte[ciphertext.Length];
-        using var aes = new AesGcm(_key, TagSize);
+        using var aes = new AesGcm(key, TagSize);
         aes.Decrypt(nonce, ciphertext, tag, plaintext);
 
         return Encoding.UTF8.GetString(plaintext);

@@ -1,3 +1,12 @@
+# 0.25.0 - 2026-12-12
+
+## Optional post-quantum encryption
+- Add ML-KEM-768 key protection for new journal fields, attachment names and file contents while preserving AES-256-GCM reads of existing records.
+- Validate the encryption configuration and sample each stored format before reporting healthy.
+- Add a Docker Compose override for a read-only private seed and require native ML-KEM tests in CI.
+- Update Microsoft.Data.SqlClient.SNI.runtime to 6.0.4 and allow local discovery of the pinned .NET 10 SDK.
+- See the [0.25.0 release notes](docs/release_notes/v0.25.0.md) for setup and recovery guidance.
+
 # 0.24.3 - 2026-12-10
 
 ## Dependency maintenance

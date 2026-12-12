@@ -394,9 +394,9 @@
       },
       "Microsoft.Data.SqlClient.SNI.runtime": {
         "type": "CentralTransitive",
-        "requested": "[6.0.3, )",
-        "resolved": "6.0.3",
-        "contentHash": "kt2JDsmcFGzeanCo6hJNalMcjEvgtYoxSQjqh00Nm1xXmahHzuR48TxjS1nq/lpnYh+g+wLqD5D9WSz8xsybhw=="
+        "requested": "[6.0.4, )",
+        "resolved": "6.0.4",
+        "contentHash": "cjgbxJMk9M5Pgq8np+frNPYkpz1xeih2ylGMqoJrcg9hfJOWhJm9BU+QFbn6y4+UN4emVDJJL9PwQTNnqUkKbQ=="
       },
       "Microsoft.Identity.Client": {
         "type": "CentralTransitive",

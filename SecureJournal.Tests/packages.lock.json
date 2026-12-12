@@ -225,7 +225,7 @@
           "Microsoft.EntityFrameworkCore.Sqlite": "[10.0.16, )",
           "Npgsql.EntityFrameworkCore.PostgreSQL": "[10.0.4, )",
           "SQLitePCLRaw.bundle_e_sqlite3": "[3.0.5, )",
-          "SecureJournal.Core": "[0.24.3, )",
+          "SecureJournal.Core": "[0.25.0, )",
           "TinyMCE": "[8.11.1, )"
         }
       },
@@ -346,9 +346,9 @@
       },
       "Microsoft.Data.SqlClient.SNI.runtime": {
         "type": "CentralTransitive",
-        "requested": "[6.0.3, )",
-        "resolved": "6.0.3",
-        "contentHash": "kt2JDsmcFGzeanCo6hJNalMcjEvgtYoxSQjqh00Nm1xXmahHzuR48TxjS1nq/lpnYh+g+wLqD5D9WSz8xsybhw=="
+        "requested": "[6.0.4, )",
+        "resolved": "6.0.4",
+        "contentHash": "cjgbxJMk9M5Pgq8np+frNPYkpz1xeih2ylGMqoJrcg9hfJOWhJm9BU+QFbn6y4+UN4emVDJJL9PwQTNnqUkKbQ=="
       },
       "Microsoft.EntityFrameworkCore.Sqlite": {
         "type": "CentralTransitive",

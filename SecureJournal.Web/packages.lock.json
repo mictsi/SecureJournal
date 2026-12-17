@@ -146,9 +146,9 @@
       },
       "TinyMCE": {
         "type": "Direct",
-        "requested": "[8.11.1, )",
-        "resolved": "8.11.1",
-        "contentHash": "PRxtINjGFhhMsCY3syN8lUjtwfzi0JZDjbpronbAR4BB+672vCCr3x9db8SDPLFjNwtucWWbDBY+uxQJnxz1/A=="
+        "requested": "[8.12.0, )",
+        "resolved": "8.12.0",
+        "contentHash": "KeSLLfyVpG+aFlt9eROKzwoEfTlXqCECQ2OUBsF4difxlrhi4pZuIpI4hVpqobEl/ZErhHZiDAYavpgBXrpBgw=="
       },
       "Azure.Monitor.OpenTelemetry.Exporter": {
         "type": "Transitive",
